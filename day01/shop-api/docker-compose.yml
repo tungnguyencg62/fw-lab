@@ -1,0 +1,168 @@
+# Hạ tầng khi dev: Postgres, GoTrue, Redis, Centrifugo, Adminer, Mailpit.
+# App chạy trên máy bằng `cargo run`, không chạy trong compose.
+# Mọi giá trị lấy từ .env (tạo bằng `bash scripts/init-env.sh`).
+# Mọi port chỉ mở trên 127.0.0.1.
+name: "shop-api"
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?thiếu POSTGRES_PASSWORD trong .env, chạy bash scripts/init-env.sh}
+      POSTGRES_DB: postgres
+      # Đọc bởi docker/postgres/init (chỉ chạy lần đầu, khi volume còn trống)
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:?thiếu AUTH_DB_PASSWORD trong .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?thiếu APP_DB_PASSWORD trong .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Qua TCP: trong lúc chạy init script, Postgres chỉ nghe qua socket,
+      # nên kiểm tra bằng socket báo healthy quá sớm.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  auth:
+    image: supabase/gotrue:v2.197.0
+    restart: unless-stopped
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      # Địa chỉ client dùng để gọi GoTrue; link trong email trỏ về đây
+      API_EXTERNAL_URL: ${AUTH_EXTERNAL_URL:-http://localhost:9999}
+      # Request id của app ghi vào log của GoTrue
+      GOTRUE_API_REQUEST_ID_HEADER: X-Request-Id
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${AUTH_DB_PASSWORD}@db:5432/postgres
+
+      # Sau khi bấm link trong email, người dùng được đưa về đây
+      GOTRUE_SITE_URL: ${AUTH_SITE_URL:-http://localhost:5173}
+      # Địa chỉ được phép làm redirect_to (deep link của app mobile), cách nhau bằng dấu phẩy
+      GOTRUE_URI_ALLOW_LIST: ${AUTH_URI_ALLOW_LIST:-}
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_PASSWORD_MIN_LENGTH: ${AUTH_PASSWORD_MIN_LENGTH:-8}
+
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?thiếu JWT_SECRET trong .env}
+      # Phải bằng JWT_MAX_LIFETIME_SECS của app (mặc định 300)
+      GOTRUE_JWT_EXP: 300
+      GOTRUE_JWT_AUD: authenticated
+      # Không có thì claim `role` của token rỗng
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+
+      # Xác nhận email. "true": tài khoản dùng được ngay, email không được xác minh
+      # (không an toàn khi bật Google, xem docs/auth.md)
+      GOTRUE_MAILER_AUTOCONFIRM: ${AUTH_EMAIL_AUTOCONFIRM:-false}
+      GOTRUE_MAILER_OTP_LENGTH: 6
+      # Mã và link hết hạn sau 1 giờ
+      GOTRUE_MAILER_OTP_EXP: 3600
+      GOTRUE_SMTP_HOST: ${SMTP_HOST:-mailpit}
+      GOTRUE_SMTP_PORT: ${SMTP_PORT:-1025}
+      GOTRUE_SMTP_USER: ${SMTP_USER:-}
+      GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_SENDER_EMAIL:-no-reply@example.com}
+      GOTRUE_SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-App}
+      # Dev: gửi nhiều email liên tiếp cho test. Production: bỏ hai dòng này (mặc định 60s, 30/giờ)
+      GOTRUE_SMTP_MAX_FREQUENCY: ${AUTH_EMAIL_MIN_INTERVAL:-1s}
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: ${AUTH_EMAIL_PER_HOUR:-1000}
+      # Mẫu email tiếng Việt (docker/gotrue/templates), phục vụ bởi service mail-templates
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://mail-templates/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://mail-templates/recovery.html
+      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: http://mail-templates/email_change.html
+      GOTRUE_MAILER_TEMPLATES_MAGIC_LINK: http://mail-templates/magic_link.html
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: "Mã xác nhận tài khoản"
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: "Mã đặt lại mật khẩu"
+      GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: "Xác nhận email mới"
+      GOTRUE_MAILER_SUBJECTS_MAGIC_LINK: "Mã đăng nhập"
+
+      # Đăng nhập bằng Google (docs/auth.md). CLIENT_ID: danh sách client Web, Android, iOS
+      GOTRUE_EXTERNAL_GOOGLE_ENABLED: ${AUTH_GOOGLE_ENABLED:-false}
+      GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID: ${AUTH_GOOGLE_CLIENT_IDS:-}
+      GOTRUE_EXTERNAL_GOOGLE_SECRET: ${AUTH_GOOGLE_SECRET:-}
+      GOTRUE_EXTERNAL_GOOGLE_REDIRECT_URI: ${AUTH_EXTERNAL_URL:-http://localhost:9999}/callback
+      GOTRUE_EXTERNAL_GOOGLE_SKIP_NONCE_CHECK: ${AUTH_GOOGLE_SKIP_NONCE_CHECK:-false}
+      # Sign in with Apple (docs/auth.md)
+      GOTRUE_EXTERNAL_APPLE_ENABLED: ${AUTH_APPLE_ENABLED:-false}
+      GOTRUE_EXTERNAL_APPLE_CLIENT_ID: ${AUTH_APPLE_CLIENT_IDS:-}
+      GOTRUE_EXTERNAL_APPLE_SECRET: ${AUTH_APPLE_SECRET:-}
+      GOTRUE_EXTERNAL_APPLE_REDIRECT_URI: ${AUTH_EXTERNAL_URL:-http://localhost:9999}/callback
+      GOTRUE_EXTERNAL_IOS_BUNDLE_ID: ${AUTH_IOS_BUNDLE_ID:-}
+    ports:
+      - "127.0.0.1:9999:9999"
+    depends_on:
+      db:
+        condition: service_healthy
+      mail-templates:
+        condition: service_started
+
+  # Phục vụ mẫu email cho GoTrue (GoTrue đọc mẫu qua URL). Chỉ trong mạng nội bộ
+  mail-templates:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    command: ["caddy", "file-server", "--root", "/srv", "--listen", ":80"]
+    volumes:
+      - ./docker/gotrue/templates:/srv:ro
+
+  # Dev: SMTP giả, bắt mọi email. Xem email: http://127.0.0.1:8025
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+  redis:
+    image: redis:8.6.4
+    restart: unless-stopped
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?thiếu REDIS_PASSWORD trong .env}"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "--no-auth-warning", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  centrifugo:
+    image: centrifugo/centrifugo:v6.8.1
+    restart: unless-stopped
+    command: ["centrifugo"]
+    # Namespace, audience, issuer, origin: sinh từ code bằng
+    #   cargo run -- realtime config > docker/centrifugo/centrifugo.env
+    env_file: ./docker/centrifugo/centrifugo.env
+    environment:
+      # Secret lấy từ .env, trùng với giá trị app dùng
+      CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY: ${CENTRIFUGO_TOKEN_SECRET:?thiếu CENTRIFUGO_TOKEN_SECRET trong .env}
+      CENTRIFUGO_HTTP_API_KEY: ${CENTRIFUGO_API_KEY:?thiếu CENTRIFUGO_API_KEY trong .env}
+      # Endpoint /health cho healthcheck bên dưới (Centrifugo v6 tắt mặc định)
+      CENTRIFUGO_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8000:8000"
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:8000/health"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Xem dữ liệu: http://127.0.0.1:8081 (server: db, user: app_user, database: app)
+  adminer:
+    image: adminer:5
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8081:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pg_data:
