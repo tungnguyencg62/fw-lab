@@ -144,7 +144,8 @@ mod tests {
     fn adding_again_after_take_starts_from_zero() {
         let mut cart = Cart::new();
         cart.add("sữa", 2);
+        cart.take("sữa");
         cart.add("sữa", 5);
-        assert_eq!(cart.qty_of("sữa"), 7);
+        assert_eq!(cart.qty_of("sữa"), 5);
     }
 }

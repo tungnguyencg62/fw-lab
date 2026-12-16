@@ -69,18 +69,23 @@ pub fn parse_qty(input: &str) -> Result<u32, QtyError> {
     if input.is_empty() {
         return Err(QtyError::Empty);
     }
-    let result = input.parse::<u64>();
-    match result {
-        Ok(quantity) => {
-            if quantity == 0 {
-                Err(QtyError::Zero)
-            } else if quantity > MAX_QTY as u64 {
-                Err(QtyError::TooLarge { max: MAX_QTY })
-            } else {
-                Ok(quantity as u32)
-            }
+    let quantity: u64 = if input.contains(char::is_whitespace) {
+        match input.split_whitespace().find_map(|p| p.parse::<u64>().ok()) {
+            Some(q) => q,
+            None => return Err(QtyError::NotANumber(input.to_string())),
         }
-        Err(_) => Err(QtyError::NotANumber(input.to_string())),
+    } else {
+        match input.parse::<u64>() {
+            Ok(q) => q,
+            Err(_) => return Err(QtyError::NotANumber(input.to_string())),
+        }
+    };
+    if quantity == 0 {
+        Err(QtyError::Zero)
+    } else if quantity > MAX_QTY as u64 {
+        Err(QtyError::TooLarge { max: MAX_QTY })
+    } else {
+        Ok(quantity as u32)
     }
 }
 
@@ -95,11 +100,8 @@ pub fn parse_line(line: &str) -> Result<(String, u32), LineError> {
     }
 
     let line = line.trim();
-    if line.is_empty() {
-        return Err(LineError::EmptyName);
-    }
 
-    let result = line.rsplit_once('x');
+    let result = line.rsplit_once(" x ");
     match result {
         Some((name, qty_str)) => {
             let name = name.trim();
@@ -110,7 +112,13 @@ pub fn parse_line(line: &str) -> Result<(String, u32), LineError> {
                 Ok((name.to_string(), qty))
             }
         }
-        None => Err(LineError::EmptyName),
+        None => {
+            if line.strip_prefix("x ").is_some() {
+                Err(LineError::EmptyName)
+            } else {
+                Err(LineError::Qty(QtyError::Empty))
+            }
+        }
     }
 }
 
@@ -150,6 +158,10 @@ mod tests {
     fn qty_errors() {
         assert_eq!(parse_qty(""), Err(QtyError::Empty));
         assert_eq!(parse_qty("   "), Err(QtyError::Empty));
+        assert_eq!(
+            parse_qty("99999999999999999999999"),
+            Err(QtyError::NotANumber("99999999999999999999999".into()))
+        );
         assert_eq!(parse_qty(" ba "), Err(QtyError::NotANumber("ba".into())));
         assert_eq!(parse_qty("-1"), Err(QtyError::NotANumber("-1".into())));
         assert_eq!(parse_qty("2.5"), Err(QtyError::NotANumber("2.5".into())));
@@ -175,6 +187,7 @@ mod tests {
         assert_eq!(parse_line("sữa x 2"), Ok(("sữa".into(), 2)));
         assert_eq!(parse_line("  bánh mì   x  1 "), Ok(("bánh mì".into(), 1)));
         assert_eq!(parse_line("hộp x lớn x 2"), Ok(("hộp x lớn".into(), 2)));
+        assert_eq!(parse_line("rau x 3 xanh"), Ok(("rau".into(), 3)));
     }
 
     #[test]
