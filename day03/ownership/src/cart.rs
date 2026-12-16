@@ -61,13 +61,14 @@ impl Cart {
 
     /// Lấy hẳn một sản phẩm ra khỏi giỏ và trả nó cho người gọi. Không có thì `None`.
     pub fn take(&mut self, name: &str) -> Option<Item> {
+        // self.items.iter().find(|item| item.name == name).cloned()
         let index = self.items.iter().position(|i| i.name == name)?;
         Some(self.items.remove(index))
     }
 
     /// Thanh toán: trả mọi sản phẩm, xếp theo tên tăng dần. Giỏ bị dùng hết.
     pub fn checkout(self) -> Vec<Item> {
-        let mut item_list = self.items.clone();
+        let mut item_list = self.items;
         item_list.sort_by(|a, b| a.name.cmp(&b.name));
         item_list
     }

@@ -2,7 +2,7 @@
 Bắt đầu: hh:mm    Kết thúc: hh:mm
 
 ## Rustlings (move_semantics)
-- Làm được tới bài:
+- Làm được tới bài: 06_move_semantics
 - Bài khó nhất, vì sao:
 
 ## Bài 1, Bài 2

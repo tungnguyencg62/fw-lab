@@ -35,10 +35,16 @@ pub fn push_double_max(scores: &mut Vec<u32>) -> u32 {
 }
 
 /// Lỗi 3. Tiêu đề viết hoa.
-pub fn shout(title: &str) -> &str {
+// pub fn shout(title: &str) -> &str {
+//     // let upper = title.to_uppercase();
+//     // &upper
+//     title.to_uppercase().leak()
+// }
+
+pub fn shout(title: &str) -> String {
     // let upper = title.to_uppercase();
     // &upper
-    title.to_uppercase().leak()
+    title.to_uppercase()
 }
 
 /// Lỗi 4. Đổi chỗ phần tử đầu và phần tử cuối. Ít hơn 2 phần tử thì không làm gì.
