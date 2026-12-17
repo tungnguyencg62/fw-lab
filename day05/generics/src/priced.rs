@@ -22,7 +22,7 @@ pub trait Priced {
     /// Đây là **method mặc định**: viết thân hàm ngay trong trait. Kiểu nào cài `Priced`
     /// mà không viết lại `price_with_vat` thì dùng bản này; kiểu nào cần khác thì viết đè.
     fn price_with_vat(&self) -> u64 {
-        todo!()
+        self.price() * 11 / 10
     }
 }
 
@@ -44,53 +44,70 @@ pub struct Service {
 
 impl Priced for Product {
     fn name(&self) -> &str {
-        todo!()
+        self.name.as_str()
     }
 
     fn price(&self) -> u64 {
-        todo!()
+        self.unit_price * self.qty
     }
 }
 
 impl Priced for Service {
     fn name(&self) -> &str {
-        todo!()
+        self.name.as_str()
     }
 
     fn price(&self) -> u64 {
-        todo!()
+        self.hours * self.hourly_rate
     }
 
     fn price_with_vat(&self) -> u64 {
-        todo!()
+        self.price() * 108 / 100
     }
 }
 
 /// `1234567` → `"1.234.567 đ"`, `999` → `"999 đ"`, `0` → `"0 đ"`.
 pub fn format_vnd(amount: u64) -> String {
-    todo!()
+    if amount == 0 {
+        return "0 đ".into();
+    }
+    let digits = amount.to_string();
+    let mut result = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            result.push('.');
+        }
+        result.push(c);
+    }
+    result.push_str(" đ");
+    result
 }
 
 /// `"Sữa: 50.000 đ (sau thuế 55.000 đ)"`.
 ///
 /// `item: &impl Priced` là cách viết ngắn của `fn describe<T: Priced>(item: &T)`.
 pub fn describe(item: &impl Priced) -> String {
-    todo!()
+    format!(
+        "{}: {} (sau thuế {})",
+        item.name(),
+        format_vnd(item.price()),
+        format_vnd(item.price_with_vat())
+    )
 }
 
 /// Tổng giá sau thuế.
 pub fn total<T: Priced>(items: &[T]) -> u64 {
-    todo!()
+    items.iter().map(Priced::price_with_vat).sum()
 }
 
 /// Món rẻ nhất theo giá sau thuế. Bằng nhau thì lấy món đứng trước. Rỗng thì `None`.
 pub fn cheapest<T: Priced>(items: &[T]) -> Option<&T> {
-    todo!()
+    items.iter().min_by_key(|item| item.price_with_vat())
 }
 
 /// Tổng giá sau thuế của một danh sách lẫn hàng hóa và dịch vụ.
 pub fn total_mixed(items: &[Box<dyn Priced>]) -> u64 {
-    todo!()
+    items.iter().map(|item| item.price_with_vat()).sum()
 }
 
 #[cfg(test)]
@@ -165,6 +182,6 @@ mod tests {
         assert_eq!(total_mixed(&items), 55_000 + 324_000);
 
         // Thử bỏ `//` ở dòng dưới: vì sao không biên dịch được? Ghi vào BAO_CAO.md rồi để lại `//`.
-        // let mixed = vec![milk(2), repair()];
+        // let mixed:  = vec![milk(2), repair()];
     }
 }

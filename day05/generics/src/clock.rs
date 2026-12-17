@@ -28,7 +28,7 @@ pub struct SystemClock;
 
 impl Clock for SystemClock {
     fn now(&self) -> Instant {
-        todo!()
+        Instant::now()
     }
 }
 
@@ -41,12 +41,14 @@ pub struct FakeClock {
 impl FakeClock {
     /// Bắt đầu ở thời điểm hiện tại thật (giá trị cụ thể không quan trọng, chỉ cần một mốc).
     pub fn new() -> Self {
-        todo!()
+        Self {
+            now: Instant::now(),
+        }
     }
 
     /// Tua đồng hồ tới trước một khoảng `by`.
     pub fn advance(&mut self, by: Duration) {
-        todo!()
+        self.now += by;
     }
 }
 
@@ -58,7 +60,7 @@ impl Default for FakeClock {
 
 impl Clock for FakeClock {
     fn now(&self) -> Instant {
-        todo!()
+        self.now
     }
 }
 
@@ -79,38 +81,54 @@ pub struct Cache<K, V, C = SystemClock> {
 impl<K: Eq + Hash, V> Cache<K, V> {
     /// Gợi ý: gọi `Self::with_clock(...)`.
     pub fn new(ttl: Duration) -> Self {
-        todo!()
+        Self::with_clock(ttl, SystemClock)
     }
 }
 
 /// Khối `impl` này dành cho cache dùng **bất kỳ** đồng hồ nào.
 impl<K: Eq + Hash, V, C: Clock> Cache<K, V, C> {
     pub fn with_clock(ttl: Duration, clock: C) -> Self {
-        todo!()
+        Self {
+            entries: HashMap::new(),
+            ttl,
+            clock,
+        }
     }
 
     /// Cho test tua đồng hồ của cache.
     pub fn clock_mut(&mut self) -> &mut C {
-        todo!()
+        &mut self.clock
     }
 
     /// Khóa đã có thì ghi đè và tính lại hạn từ bây giờ.
     pub fn insert(&mut self, k: K, v: V) {
-        todo!()
+        self.entries.insert(
+            k,
+            Entry {
+                value: v,
+                expires_at: self.clock.now() + self.ttl,
+            },
+        );
     }
 
     /// Hết hạn khi `now >= thời điểm thêm + ttl` (đúng bằng ttl là đã hết hạn).
     pub fn get(&self, k: &K) -> Option<&V> {
-        todo!()
+        self.entries
+            .get(k)
+            .filter(|e| e.expires_at > self.clock.now())
+            .map(|e| &e.value)
     }
 
     pub fn remove(&mut self, k: &K) -> Option<V> {
-        todo!()
+        self.entries.remove(k).map(|e| e.value)
     }
 
     /// Xóa mọi phần tử đã hết hạn, trả về số phần tử đã xóa.
     pub fn purge_expired(&mut self) -> usize {
-        todo!()
+        let before = self.entries.len();
+        self.entries.retain(|_, e| e.expires_at > self.clock.now());
+
+        before - self.entries.len()
     }
 }
 

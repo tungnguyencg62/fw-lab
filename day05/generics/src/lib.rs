@@ -7,5 +7,5 @@
 pub mod clock;
 
 // Bỏ `//` ở từng dòng khi bắt đầu bài tương ứng.
-// pub mod priced;
-// pub mod lifetimes;
+pub mod lifetimes;
+pub mod priced;

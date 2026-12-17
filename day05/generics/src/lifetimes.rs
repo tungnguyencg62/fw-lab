@@ -17,7 +17,7 @@
 
 /// Chuỗi dài hơn (đếm ký tự); bằng nhau thì trả `a`.
 /// Thân hàm đã đúng, chỉ sửa chữ ký.
-pub fn longer(a: &str, b: &str) -> &str {
+pub fn longer<'a>(a: &'a str, b: &'a str) -> &'a str {
     if a.chars().count() >= b.chars().count() {
         a
     } else {
@@ -32,8 +32,16 @@ pub fn longer(a: &str, b: &str) -> &str {
 ///
 /// Kết quả trỏ vào `headers`, **không** trỏ vào `name`. Hãy để chữ ký nói đúng điều đó
 /// (test cuối file kiểm tra việc này).
-pub fn header_value(headers: &str, name: &str) -> Option<&str> {
-    todo!()
+pub fn header_value<'a>(headers: &'a str, name: &str) -> Option<&'a str> {
+    headers
+        .lines()
+        .find(|line| {
+            line.split_once(':')
+                .is_some_and(|(key, _)| key.eq_ignore_ascii_case(name))
+        })
+        .and_then(|line| line.split_once(':'))
+        .map(|(_key, value)| value.trim())
+        .filter(|v| !v.is_empty())
 }
 
 /// Token trong header `Authorization`.
@@ -50,7 +58,16 @@ pub struct Bearer<'a> {
 /// `Bearer<'_>`: kết quả mượn từ `header` (tham số tham chiếu duy nhất), compiler tự hiểu.
 /// Framework làm việc này ở `rust-backend-framework/crates/auth/src/extractor.rs`.
 pub fn parse_bearer(header: &str) -> Option<Bearer<'_>> {
-    todo!()
+    let (prefix, token) = header.trim().split_once(' ')?;
+    if !prefix.eq_ignore_ascii_case("bearer") {
+        return None;
+    }
+    let token = token.trim();
+    if token.is_empty() || token.contains(' ') {
+        None
+    } else {
+        Some(Bearer { token })
+    }
 }
 
 #[cfg(test)]
@@ -64,7 +81,8 @@ mod tests {
         assert_eq!(longer("a", "bcd"), "bcd");
     }
 
-    const HEADERS: &str = "Host: api.example.com\nX-Request-Id:  abc-123 \nbroken line\nx-request-id: second";
+    const HEADERS: &str =
+        "Host: api.example.com\nX-Request-Id:  abc-123 \nbroken line\nx-request-id: second";
 
     #[test]
     fn finds_a_header_ignoring_case() {
@@ -87,7 +105,10 @@ mod tests {
 
     #[test]
     fn parses_bearer_tokens() {
-        assert_eq!(parse_bearer("Bearer abc.def"), Some(Bearer { token: "abc.def" }));
+        assert_eq!(
+            parse_bearer("Bearer abc.def"),
+            Some(Bearer { token: "abc.def" })
+        );
         assert_eq!(parse_bearer("bearer  abc "), Some(Bearer { token: "abc" }));
         assert_eq!(parse_bearer("Bearer"), None);
         assert_eq!(parse_bearer("Bearer   "), None);
