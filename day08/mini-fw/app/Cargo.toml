@@ -1,0 +1,10 @@
+[package]
+name = "app"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+minifw.workspace = true
+notes.workspace = true
+tasks.workspace = true
+# Bài 3: thêm dòng `tasks.workspace = true` ở đây.

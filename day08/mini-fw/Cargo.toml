@@ -1,0 +1,16 @@
+# Workspace: nhiều crate trong một thư mục, build chung, dùng chung Cargo.lock và target/.
+# Giống rust-backend-framework/Cargo.toml (framework) và template/Cargo.toml (dự án sinh ra).
+[workspace]
+resolver = "3"
+members = ["minifw", "notes", "tasks", "app"]
+
+# Giá trị dùng chung: mỗi crate viết `edition.workspace = true` thay vì lặp lại.
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+# Crate nội bộ: khai báo đường dẫn một lần ở đây; crate khác viết `minifw.workspace = true`.
+[workspace.dependencies]
+minifw = { path = "minifw" }
+notes = { path = "notes" }
+tasks = { path = "tasks" }
