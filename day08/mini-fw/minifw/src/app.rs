@@ -106,7 +106,7 @@ impl App {
             .iter()
             .flat_map(|m| m.routes())
             .find(|r| r.method == req.method && r.path == req.path)
-            .map_or(Response::not_found(), |r| (r.handler)(&self.ctx, req))
+            .map_or_else(Response::not_found, |r| (r.handler)(&self.ctx, req))
     }
 
     /// MỤC ĐÍCH: mọi permission của mọi module, sắp xếp tăng dần, không trùng.
