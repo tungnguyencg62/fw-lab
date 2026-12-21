@@ -1,0 +1,12 @@
+[package]
+name = "async-basics"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# Cùng phiên bản với framework. "full": mọi phần của tokio (runtime, time, net, sync, io...).
+tokio = { version = "1.54.1", features = ["full"] }
+
+[dev-dependencies]
+# "test-util": cho test dừng đồng hồ của tokio và tua nhanh (giống FakeClock của Ngày 5).
+tokio = { version = "1.54.1", features = ["full", "test-util"] }
