@@ -1,0 +1,12 @@
+[package]
+name = "pool"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+tokio = { version = "1.54.1", features = ["full"] }
+# CancellationToken: cờ "đang tắt" mà framework dùng (crates/kernel/src/shutdown.rs).
+tokio-util = "0.7.20"
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["full", "test-util"] }
