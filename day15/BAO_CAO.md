@@ -44,6 +44,8 @@ Tối đa là lease_duration + reap_interval
 kill -9 giết tiến trình ngay lập tức, không cho chạy bất kỳ code dọn dẹp nào (release hay mark_failed)
 6.Dù đã có `AbortOnDrop`, lease và timeout, vì sao job vẫn phải idempotent?Vì Framework không thể bảo vệ bạn khỏi 100% các lỗi của hệ thống, đặc biệt là kịch bản (Worker bị đóng băng, không chết)
 
+at-least-once: Hệ thống đảm bảo rằng một công việc (job) hoặc tin nhắn (message) sẽ luôn luôn được xử lý, nhưng nó có thể bị xử lý nhiều hơn 1 lần (trùng lặp). Nó tuyệt đối không bao giờ bị "mất"
+
 ## So với Ngày 14b
 - Phần nào viết được mà không cần nhìn lại:
 - Phần nào phải mở lại code của Ngày 12–14:

@@ -72,7 +72,7 @@ impl Worker {
 
             let free = slots.available_permits();
             if free > 0 {
-                // let claimed_jobs = self.queue.claim(&self.name, free, self.config.lease);
+                
 
                 for job in self.queue.claim(&self.name, free, self.config.lease) {
                     let permit = slots
