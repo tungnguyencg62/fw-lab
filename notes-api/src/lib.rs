@@ -13,7 +13,7 @@ pub mod store;
 
 use std::sync::Arc;
 
-use axum::Router;
+use axum::{Router, routing::get};
 
 use crate::store::Store;
 
@@ -50,5 +50,14 @@ impl AppState {
 ///
 /// TEST: mọi test trong `tests/api.rs`. Bắt đầu bằng `health_is_ok`.
 pub fn router(state: AppState) -> Router {
-    todo!()
+    Router::new()
+        .route("/health", get(handlers::health))
+        .route("/v1/notes", get(handlers::list).post(handlers::create))
+        .route(
+            "/v1/notes/{id}",
+            get(handlers::get_one)
+                .patch(handlers::update)
+                .delete(handlers::remove),
+        )
+        .with_state(state)
 }

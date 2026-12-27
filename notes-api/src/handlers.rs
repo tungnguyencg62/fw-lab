@@ -49,7 +49,7 @@ use crate::models::{CreateNote, Note, UpdateNote};
 ///
 /// TEST: `health_is_ok`
 pub async fn health() -> Json<Value> {
-    todo!()
+    Json(json!({"status":"ok"}))
 }
 
 /// MỤC ĐÍCH: `POST /v1/notes`: tạo note.
@@ -68,7 +68,12 @@ pub async fn create(
     State(state): State<AppState>,
     Json(input): Json<CreateNote>,
 ) -> Result<(StatusCode, Json<Note>), StatusCode> {
-    todo!()
+    let title = input.title.trim();
+    if title.is_empty() {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let note = state.store.insert(title, &input.body);
+    Ok((StatusCode::CREATED, Json(note)))
 }
 
 /// MỤC ĐÍCH: `GET /v1/notes`: danh sách mọi note.
@@ -78,7 +83,7 @@ pub async fn create(
 ///
 /// TEST: `list_returns_notes_in_id_order`
 pub async fn list(State(state): State<AppState>) -> Json<Vec<Note>> {
-    todo!()
+    Json(state.store.list())
 }
 
 /// MỤC ĐÍCH: `GET /v1/notes/{id}`: một note.
@@ -91,7 +96,7 @@ pub async fn get_one(
     State(state): State<AppState>,
     Path(id): Path<u64>,
 ) -> Result<Json<Note>, StatusCode> {
-    todo!()
+    state.store.get(id).map(Json).ok_or(StatusCode::NOT_FOUND)
 }
 
 /// MỤC ĐÍCH: `PATCH /v1/notes/{id}`: sửa một phần note.
@@ -111,7 +116,17 @@ pub async fn update(
     Path(id): Path<u64>,
     Json(input): Json<UpdateNote>,
 ) -> Result<Json<Note>, StatusCode> {
-    todo!()
+    let title = input.title.as_deref().map(str::trim);
+    if title.is_some_and(str::is_empty) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+
+    let body = input.body.as_deref();
+    state
+        .store
+        .update(id, title, body)
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
 }
 
 /// MỤC ĐÍCH: `DELETE /v1/notes/{id}`: xóa note.
@@ -121,5 +136,9 @@ pub async fn update(
 ///
 /// TEST: `remove_returns_204_then_404`
 pub async fn remove(State(state): State<AppState>, Path(id): Path<u64>) -> StatusCode {
-    todo!()
+    if state.store.remove(id) {
+        StatusCode::NO_CONTENT
+    } else {
+        StatusCode::NOT_FOUND
+    }
 }

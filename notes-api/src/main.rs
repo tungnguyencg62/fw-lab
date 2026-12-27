@@ -19,5 +19,14 @@
 
 #[tokio::main]
 async fn main() {
-    todo!()
+    let app = notes_api::router(notes_api::AppState::new());
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000")
+        .await
+        .expect("cannot bind 127.0.0.1:3000 (is the port in use?)");
+
+    println!("listening on http://{}", listener.local_addr().unwrap());
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async { tokio::signal::ctrl_c().await.expect("listen for Ctrl-C") })
+        .await
+        .expect("server error");
 }

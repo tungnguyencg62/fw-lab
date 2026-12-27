@@ -25,6 +25,7 @@ pub struct Note {
 #[derive(Debug, Deserialize)]
 pub struct CreateNote {
     pub title: String,
+    #[serde(default)]
     pub body: String,
 }
 
